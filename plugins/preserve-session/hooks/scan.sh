@@ -14,11 +14,25 @@ path_to_slug() {
   echo "$resolved" | LC_ALL=C sed 's|[^[:alnum:]-]|-|g'
 }
 
+find_python() {
+  for candidate in python3 python /usr/bin/python3 /usr/local/bin/python3; do
+    if command -v "$candidate" &>/dev/null 2>&1 && \
+       "$candidate" -c "import sys; sys.exit(0 if sys.version_info >= (3,6) else 1)" 2>/dev/null; then
+      echo "$candidate"
+      return 0
+    fi
+  done
+  echo "preserve-session: no usable python3 found" >&2
+  exit 1
+}
+
+PYTHON=$(find_python)
+
 uuidgen_cross() {
   if command -v uuidgen &>/dev/null; then
     uuidgen | tr '[:upper:]' '[:lower:]'
   else
-    python3 -c "import uuid; print(uuid.uuid4())"
+    "$PYTHON" -c "import uuid; print(uuid.uuid4())"
   fi
 }
 
@@ -40,7 +54,7 @@ if [[ "$MODE" != "--init" ]]; then
     exit 1
   fi
 
-  PRESERVE_DIR="$DIR" python3 - <<'PYEOF'
+  PRESERVE_DIR="$DIR" "$PYTHON" - <<'PYEOF'
 import os, json, sys
 
 scan_dir = os.environ["PRESERVE_DIR"]
@@ -57,6 +71,8 @@ registered_paths = set(registry.values())
 unregistered = []
 for entry in sorted(os.scandir(scan_dir), key=lambda e: e.name):
     if not entry.is_dir(follow_symlinks=False):
+        continue
+    if entry.name.startswith('.'):
         continue
     path = os.path.realpath(entry.path)
     hash_file = os.path.join(path, ".claude", "hash.txt")
@@ -111,7 +127,7 @@ for TARGET in "$@"; do
   HASH=$(uuidgen_cross)
   echo "$HASH" > "$HASH_FILE"
 
-  PRESERVE_REGISTRY="$REGISTRY" PRESERVE_HASH="$HASH" PRESERVE_PATH="$TARGET" python3 - <<'PYEOF'
+  PRESERVE_REGISTRY="$REGISTRY" PRESERVE_HASH="$HASH" PRESERVE_PATH="$TARGET" "$PYTHON" - <<'PYEOF'
 import json, os, sys
 
 registry_path = os.environ["PRESERVE_REGISTRY"]
