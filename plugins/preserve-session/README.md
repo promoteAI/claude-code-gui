@@ -73,6 +73,8 @@ claude
 - **Add `.claude/hash.txt` to `.gitignore`** — in team projects, sharing the same UUID causes registry conflicts
 - **`project-registry.json` is local only** — do not include in backups or sync tools
 - **Quit Claude Code before running `/fix`** — prevents conflicts during session folder rename
+- **Use ASCII-only directory names** — Claude Code maps all non-ASCII characters to `-` when computing project slugs. Two different non-ASCII paths of the same structure (e.g. same character counts per segment) can produce identical slugs, causing their sessions to be stored in the same folder. This affects `/inherit`, which copies all sessions from the slug directory without distinguishing between projects.
+- **macOS: non-ASCII paths work correctly** — macOS `realpath` returns NFD-normalized Unicode paths, but Claude Code uses NFC when computing project slugs. The hooks normalize paths to NFC before slug computation to ensure they match.
 
 ## Files
 
